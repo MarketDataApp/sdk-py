@@ -2,6 +2,7 @@
 9.1): one class per failure, retries only where the spec allows them, and a
 404 without errmsg is an empty result rather than an error."""
 
+import datetime
 import pathlib
 from unittest.mock import patch
 
@@ -158,6 +159,69 @@ def test_status_maps_to_its_exception(
     error = exc_info.value
     assert_failed_answer(error, status, url, ERROR_BODY["errmsg"])
     assert error.exception_type == exception_class.__name__
+
+
+PAID_MODEL_ERRMSG = "The model parameter is only available for paying users."
+
+
+@pytest.mark.parametrize(
+    "output_format",
+    [
+        OutputFormat.INTERNAL,
+        OutputFormat.JSON,
+        OutputFormat.CSV,
+        OutputFormat.DATAFRAME,
+    ],
+)
+@pytest.mark.parametrize(
+    ("call", "url"),
+    [
+        pytest.param(
+            lambda c, **kw: c.options.chain("AAPL", **kw),
+            "https://api.marketdata.app/v1/options/chain/AAPL/",
+            id="options.chain",
+        ),
+        pytest.param(
+            lambda c, **kw: c.options.quotes("AAPL260116C00200000", **kw),
+            QUOTES_URL + "AAPL260116C00200000/",
+            id="options.quotes",
+        ),
+    ],
+)
+def test_a_model_outside_a_paid_plan_raises_on_every_output_format(
+    respx_mock, client, call, url, output_format, tmp_path
+):
+    """Raise the API's 402 for `model` on a plan that does not cover it.
+
+    Args:
+        call: The public call, given `model`, a historical `date` and the format.
+        url: The URL its request goes to.
+        output_format: The format the call asks for.
+    """
+    if output_format == OutputFormat.CSV:
+        answer = httpx.Response(
+            402,
+            text=f"s,errmsg\r\nerror,{PAID_MODEL_ERRMSG}\r\n",
+            headers=CSV_HEADERS,
+        )
+    else:
+        answer = httpx.Response(402, json={"s": "error", "errmsg": PAID_MODEL_ERRMSG})
+    respx_mock.get(url).mock(return_value=answer)
+
+    with pytest.raises(MarketdataHttpError) as exc_info:
+        call(
+            client,
+            date=datetime.date(2026, 6, 15),
+            model="crr",
+            output_format=output_format,
+            filename=tmp_path / "out.csv",
+        )
+
+    error = exc_info.value
+    assert_failed_answer(error, 402, url, PAID_MODEL_ERRMSG)
+    assert error.exception_type == "MarketdataHttpError"
+    assert respx_mock.calls.last.request.url.params["model"] == "crr"
+    assert not (tmp_path / "out.csv").exists()
 
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 429, 500])
