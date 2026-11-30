@@ -5,9 +5,11 @@ from unittest.mock import patch
 
 import pytest
 import pytz
+from freezegun import freeze_time
 
 from marketdata.exceptions import ServerError
 from marketdata.input_types.base import DateFormat, OutputFormat
+from marketdata.output_handlers import get_dataframe_output_handler
 from marketdata.output_types.stocks_earnings import (
     StockEarnings,
     StockEarningsHumanReadable,
@@ -349,3 +351,104 @@ def test_earnings_internal_reads_a_string_of_digits_as_a_number(
     moment = datetime.datetime.fromtimestamp(20_240_101, tz=pytz.timezone("US/Eastern"))
     assert earnings.date == [moment] * len(body["date"])
     assert all(date.utcoffset() == moment.utcoffset() for date in earnings.date)
+
+
+EARNINGS_URL = "https://api.marketdata.app/v1/stocks/earnings/AAPL/"
+EARNINGS_CSV = "symbol,fiscalYear,fiscalQuarter\nAAPL,2026,1\n"
+EVERY_FORMAT = pytest.mark.parametrize(
+    "output_format",
+    [
+        OutputFormat.INTERNAL,
+        OutputFormat.JSON,
+        OutputFormat.CSV,
+        OutputFormat.DATAFRAME,
+    ],
+)
+
+
+def _answer_earnings(respx_mock, load_json, output_format):
+    """Mock a 200 earnings answer in the shape `output_format` asks for.
+
+    Args:
+        respx_mock: The respx router of the test.
+        load_json: The fixture loader.
+        output_format: The format the call asks for.
+
+    Returns:
+        The keyword arguments the call needs for that format.
+    """
+    route = respx_mock.get(EARNINGS_URL)
+    if output_format == OutputFormat.DATAFRAME:
+        # The first import of pandas overflows the stack under a frozen clock.
+        get_dataframe_output_handler()
+    if output_format == OutputFormat.CSV:
+        route.respond(text=EARNINGS_CSV, status_code=200)
+        return {"filename": "earnings.csv"}
+    route.respond(json=load_json("stocks_earnings_response_200"), status_code=200)
+    return {}
+
+
+@EVERY_FORMAT
+def test_a_bare_countback_ends_today_in_us_eastern(
+    load_json, respx_mock, client, output_format
+):
+    """Send `to` as today's US/Eastern date with a `countback` and no other bound.
+
+    Args:
+        output_format: The format the call asks for.
+    """
+    extra = _answer_earnings(respx_mock, load_json, output_format)
+
+    with freeze_time("2026-12-01 03:30:00"):
+        client.stocks.earnings(
+            "AAPL", countback=4, output_format=output_format, **extra
+        )
+
+    params = respx_mock.calls.last.request.url.params
+    assert params["countback"] == "4"
+    assert params["to"] == "2026-11-30"
+    assert "from" not in params
+    assert "date" not in params
+
+
+@EVERY_FORMAT
+@pytest.mark.parametrize(
+    ("bound", "sent"),
+    [
+        ({"to_date": datetime.date(2025, 12, 31)}, {"to": "2025-12-31"}),
+        ({"from_date": datetime.date(2025, 1, 1)}, {"from": "2025-01-01"}),
+        ({"date": datetime.date(2026, 1, 29)}, {"date": "2026-01-29"}),
+    ],
+    ids=["to", "from", "date"],
+)
+def test_a_countback_with_a_bound_of_its_own_is_sent_unchanged(
+    load_json, respx_mock, client, bound, sent, output_format
+):
+    """Send the caller's own `to`, `from` or `date` and add no other bound.
+
+    Args:
+        bound: The bound the caller gives with `countback`.
+        sent: The query parameters that bound must produce.
+        output_format: The format the call asks for.
+    """
+    extra = _answer_earnings(respx_mock, load_json, output_format)
+
+    with freeze_time("2026-12-01 03:30:00"):
+        client.stocks.earnings(
+            "AAPL", countback=4, output_format=output_format, **bound, **extra
+        )
+
+    params = respx_mock.calls.last.request.url.params
+    bounds = {k: v for k, v in params.items() if k in ("to", "from", "date")}
+    assert bounds == sent
+    assert params["countback"] == "4"
+
+
+def test_no_countback_sends_no_bound(load_json, respx_mock, client):
+    """Leave a call without `countback` to the API's default window."""
+    _answer_earnings(respx_mock, load_json, OutputFormat.JSON)
+
+    client.stocks.earnings("AAPL", output_format=OutputFormat.JSON)
+
+    params = respx_mock.calls.last.request.url.params
+    assert not {"to", "from", "date", "countback"} & set(params)

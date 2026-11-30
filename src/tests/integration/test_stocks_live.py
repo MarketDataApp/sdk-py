@@ -4,6 +4,7 @@ import datetime
 from decimal import Decimal
 
 import pytest
+import pytz
 
 from marketdata import BadRequestError, MarketDataClient, OutputFormat
 from marketdata.output_types.stocks_candles import StockCandle
@@ -13,6 +14,7 @@ from marketdata.output_types.stocks_prices import StockPrice
 from marketdata.output_types.stocks_quotes import StockQuote
 
 SYMBOL = "AAPL"
+US_EASTERN = pytz.timezone("US/Eastern")
 
 EARNINGS_LIST_FIELDS = (
     "fiscalYear",
@@ -178,6 +180,27 @@ def test_earnings_return_expected_shape(live_client: MarketDataClient):
     eps = earnings.reportedEPS + earnings.estimatedEPS + earnings.surpriseEPS
     assert all(isinstance(value, Decimal) for value in eps if value is not None)
     assert not any(isinstance(pct, Decimal) for pct in earnings.surpriseEPSpct)
+
+
+def test_earnings_bare_countback_returns_the_latest_reports(
+    live_client: MarketDataClient,
+):
+    """Return the `countback` latest reports, none of them still to come.
+
+    A bare `countback` ends today in US/Eastern, so the four reports returned
+    are all dated on or before today.
+    """
+    earnings = live_client.stocks.earnings(
+        SYMBOL, countback=4, output_format=OutputFormat.INTERNAL
+    )
+    today = datetime.datetime.now(US_EASTERN).date()
+
+    assert earnings.s == "ok"
+    assert len(earnings.symbol) == 4, earnings.reportDate
+    assert all(day.date() <= today for day in earnings.reportDate), (
+        today,
+        earnings.reportDate,
+    )
 
 
 def test_news_return_expected_shape(live_client: MarketDataClient):
