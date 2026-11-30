@@ -4,7 +4,7 @@ import datetime
 from decimal import Decimal
 
 import pytest
-import pytz
+from freezegun import freeze_time
 
 from marketdata import BadRequestError, MarketDataClient, OutputFormat
 from marketdata.output_types.stocks_candles import StockCandle
@@ -14,7 +14,12 @@ from marketdata.output_types.stocks_prices import StockPrice
 from marketdata.output_types.stocks_quotes import StockQuote
 
 SYMBOL = "AAPL"
-US_EASTERN = pytz.timezone("US/Eastern")
+LATEST_REPORTS_ON_2026_11_30 = [
+    (2026, 1, datetime.date(2026, 1, 29)),
+    (2026, 2, datetime.date(2026, 4, 30)),
+    (2026, 3, datetime.date(2026, 7, 30)),
+    (2026, 4, datetime.date(2026, 11, 2)),
+]
 
 EARNINGS_LIST_FIELDS = (
     "fiscalYear",
@@ -185,22 +190,24 @@ def test_earnings_return_expected_shape(live_client: MarketDataClient):
 def test_earnings_bare_countback_returns_the_latest_reports(
     live_client: MarketDataClient,
 ):
-    """Return the `countback` latest reports, none of them still to come.
+    """Return the `countback` latest reports up to today, with today held fixed.
 
-    A bare `countback` ends today in US/Eastern, so the four reports returned
-    are all dated on or before today.
+    The clock starts at noon of 2026-11-30 in US/Eastern and ticks from there,
+    so every run sends the same `to` and gets the same four reports.
     """
-    earnings = live_client.stocks.earnings(
-        SYMBOL, countback=4, output_format=OutputFormat.INTERNAL
-    )
-    today = datetime.datetime.now(US_EASTERN).date()
+    with freeze_time("2026-11-30 17:00:00", tick=True):
+        earnings = live_client.stocks.earnings(
+            SYMBOL, countback=4, output_format=OutputFormat.INTERNAL
+        )
 
     assert earnings.s == "ok"
-    assert len(earnings.symbol) == 4, earnings.reportDate
-    assert all(day.date() <= today for day in earnings.reportDate), (
-        today,
-        earnings.reportDate,
-    )
+    reports = [
+        (year, quarter, day.date())
+        for year, quarter, day in zip(
+            earnings.fiscalYear, earnings.fiscalQuarter, earnings.reportDate
+        )
+    ]
+    assert reports == LATEST_REPORTS_ON_2026_11_30
 
 
 def test_news_return_expected_shape(live_client: MarketDataClient):
