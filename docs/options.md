@@ -214,7 +214,9 @@ Fetches the options chain for a given symbol with extensive filtering options. T
   without time value, a contract on its expiration day gets its greeks at
   expiration, and delta stays between -1 and 1. A named model returns its own
   output instead: those contracts get null values, and delta is the model's own.
-  Without `date`, the request is rejected with a `400`
+  Without `date`, the request is rejected with a `400`. Only available on paid
+  plans: a free plan, a trial or a call without a token gets a `402`, raised as
+  `MarketdataHttpError`
 
 **Strike Filters:**
 
@@ -667,7 +669,9 @@ Fetches options quotes for one or more option symbols. This method includes API 
   without time value, a contract on its expiration day gets its greeks at
   expiration, and delta stays between -1 and 1. A named model returns its own
   output instead: those contracts get null values, and delta is the model's own.
-  Without `date`, `from_date` or `to_date`, the request is rejected with a `400`
+  Without `date`, `from_date` or `to_date`, the request is rejected with a `400`.
+  Only available on paid plans: a free plan, a trial or a call without a token
+  gets a `402`, raised as `MarketdataHttpError`
 
 #### Returns
 

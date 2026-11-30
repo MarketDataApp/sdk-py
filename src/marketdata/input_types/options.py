@@ -76,7 +76,8 @@ class OptionsChainInput(BaseInputType):
             "stays between -1 and 1. A named model returns its own output "
             "instead: those contracts get null values, and delta is the "
             "model's own. Without `date`, the request is rejected with a "
-            "400"
+            "400. Only available on paid plans: a free plan, a trial or a "
+            "call without a token gets a 402, raised as `MarketdataHttpError`"
         ),
         default=None,
     )
@@ -233,7 +234,9 @@ class OptionsQuotesInput(BaseInputType):
             "stays between -1 and 1. A named model returns its own output "
             "instead: those contracts get null values, and delta is the "
             "model's own. Without `date`, `from` or `to`, the request is "
-            "rejected with a 400"
+            "rejected with a 400. Only available on paid plans: a free plan, "
+            "a trial or a call without a token gets a 402, raised as "
+            "`MarketdataHttpError`"
         ),
         default=None,
     )
