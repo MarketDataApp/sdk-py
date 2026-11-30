@@ -203,15 +203,15 @@ Fetches the options chain for a given symbol with extensive filtering options. T
 - `weekly` (bool, optional): Filter for weekly expirations
 - `monthly` (bool, optional): Filter for monthly expirations
 - `quarterly` (bool, optional): Filter for quarterly expirations
-- `model` (`"bsm"`, `"bjs"`, `"crr"`, `"baw"`, optional): The pricing model of `iv`
-  and the greeks on a historical request (the `date` parameter). `bsm`
-  (Black-Scholes-Merton) prices every contract. `bjs` (Bjerksund-Stensland 2002),
-  `crr` (Cox-Ross-Rubinstein binomial tree) and `baw` (Barone-Adesi-Whaley) price
-  the American contracts, and the European contracts keep `bsm`. If omitted,
-  American contracts use `bjs` and European contracts use `bsm`, with broker
-  conventions: a contract without a bid is priced from half its ask, a contract
-  priced at or below the model's lowest price gets the greeks of an option
-  without time value, a contract on its expiration day gets its greeks at
+- `model` (`"bsm"`, `"bjs"`, `"crr"`, `"baw"`, `"default"`, optional): The pricing
+  model of `iv` and the greeks on a historical request (the `date` parameter).
+  `bsm` (Black-Scholes-Merton) prices every contract. `bjs` (Bjerksund-Stensland
+  2002), `crr` (Cox-Ross-Rubinstein binomial tree) and `baw` (Barone-Adesi-Whaley)
+  price the American contracts, and the European contracts keep `bsm`. If omitted
+  or `default`, American contracts use `bjs` and European contracts use `bsm`,
+  with broker conventions: a contract without a bid is priced from half its ask, a
+  contract priced at or below the model's lowest price gets the greeks of an
+  option without time value, a contract on its expiration day gets its greeks at
   expiration, and delta stays between -1 and 1. A named model returns its own
   output instead: those contracts get null values, and delta is the model's own.
   Without `date`, the request is rejected with a `400`. Only available on paid
@@ -658,20 +658,20 @@ Fetches options quotes for one or more option symbols. This method includes API 
 - `date` (datetime.date, optional): Historical end-of-day quote date (ISO 8601, unix, or spreadsheet)
 - `from_date` (datetime.date, optional): Start of date range, inclusive (ISO 8601, unix, or spreadsheet)
 - `to_date` (datetime.date, optional): End of date range, exclusive (ISO 8601, unix, or spreadsheet)
-- `model` (`"bsm"`, `"bjs"`, `"crr"`, `"baw"`, optional): The pricing model of `iv`
-  and the greeks on a historical request (`date`, `from_date` or `to_date`). `bsm`
-  (Black-Scholes-Merton) prices every contract. `bjs` (Bjerksund-Stensland 2002),
-  `crr` (Cox-Ross-Rubinstein binomial tree) and `baw` (Barone-Adesi-Whaley) price
-  the American contracts, and the European contracts keep `bsm`. If omitted,
-  American contracts use `bjs` and European contracts use `bsm`, with broker
-  conventions: a contract without a bid is priced from half its ask, a contract
-  priced at or below the model's lowest price gets the greeks of an option
-  without time value, a contract on its expiration day gets its greeks at
-  expiration, and delta stays between -1 and 1. A named model returns its own
-  output instead: those contracts get null values, and delta is the model's own.
-  Without `date`, `from_date` or `to_date`, the request is rejected with a `400`.
-  Only available on paid plans: a free plan, a trial or a call without a token
-  gets a `402`, raised as `MarketdataHttpError`
+- `model` (`"bsm"`, `"bjs"`, `"crr"`, `"baw"`, `"default"`, optional): The pricing
+  model of `iv` and the greeks on a historical request (`date`, or `from_date` and
+  `to_date`). `bsm` (Black-Scholes-Merton) prices every contract. `bjs`
+  (Bjerksund-Stensland 2002), `crr` (Cox-Ross-Rubinstein binomial tree) and `baw`
+  (Barone-Adesi-Whaley) price the American contracts, and the European contracts
+  keep `bsm`. If omitted or `default`, American contracts use `bjs` and European
+  contracts use `bsm`, with broker conventions: a contract without a bid is priced
+  from half its ask, a contract priced at or below the model's lowest price gets
+  the greeks of an option without time value, a contract on its expiration day
+  gets its greeks at expiration, and delta stays between -1 and 1. A named model
+  returns its own output instead: those contracts get null values, and delta is
+  the model's own. Without `date`, or `from_date` and `to_date`, the request is
+  rejected with a `400`. Only available on paid plans: a free plan, a trial or a
+  call without a token gets a `402`, raised as `MarketdataHttpError`
 
 #### Returns
 
@@ -804,7 +804,7 @@ import datetime
 from marketdata import MarketDataClient
 
 client = MarketDataClient()
-# model requires date, from_date or to_date
+# model requires date, or from_date and to_date
 quotes = client.options.quotes(
     "AAPL240120C00150000",
     date=datetime.date(2024, 12, 31),

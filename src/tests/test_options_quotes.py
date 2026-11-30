@@ -1324,7 +1324,7 @@ def test_options_quotes_input_date_param_on_wire(load_json, respx_mock, client):
         OutputFormat.DATAFRAME,
     ],
 )
-@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw"])
+@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw", "default"])
 def test_options_quotes_model_forms_on_wire(
     load_json, respx_mock, client, model, output_format
 ):

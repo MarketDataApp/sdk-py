@@ -487,7 +487,7 @@ def test_options_chain_dte_expression_forms_on_wire(
         OutputFormat.DATAFRAME,
     ],
 )
-@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw"])
+@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw", "default"])
 def test_options_chain_model_forms_on_wire(
     load_json, respx_mock, client, model, output_format
 ):

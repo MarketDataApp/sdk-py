@@ -286,7 +286,7 @@ def _greeks_by_symbol(chain: OptionsChain) -> dict[str, tuple]:
     )
 
 
-@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw"])
+@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw", "default"])
 def test_chain_model_reaches_the_pricing_engine(
     live_client: MarketDataClient, model: str
 ):
@@ -348,8 +348,8 @@ def test_quotes_return_expected_shape(
 def test_quotes_model_without_date_or_range_is_a_bad_request(
     live_client: MarketDataClient, live_chain: OptionsChain
 ):
-    """3.0.0: the API's documentation says `model` requires `date`, `from` or
-    `to`, and rejects a quotes request carrying none of them with a 400."""
+    """3.0.0: the API's documentation says `model` requires `date`, or `from`
+    and `to`, and rejects a quotes request carrying none of them with a 400."""
     option_symbol = live_chain.optionSymbol[0]
     with pytest.raises(BadRequestError) as exc_info:
         live_client.options.quotes(
@@ -358,7 +358,7 @@ def test_quotes_model_without_date_or_range_is_a_bad_request(
     assert exc_info.value.status_code == 400
 
 
-@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw"])
+@pytest.mark.parametrize("model", ["bsm", "bjs", "crr", "baw", "default"])
 def test_quotes_model_reaches_the_pricing_engine(
     live_client: MarketDataClient, model: str
 ):
