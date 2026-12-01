@@ -551,7 +551,7 @@ Fetches earnings data for a symbol. This method includes API status checking and
 - `symbol` (str): A single stock symbol (e.g., "AAPL")
 - `from_date` (datetime.date, optional): The start date to fetch earnings for
 - `to_date` (datetime.date, optional): The end date to fetch earnings for
-- `countback` (int, optional): The number of earnings to fetch (alternative to date range)
+- `countback` (int, optional): The number of earnings to fetch (alternative to date range). With no `from_date`, `to_date` or `date`, the SDK sends `to_date` as today's date in US/Eastern, so `countback` returns the latest reports rather than upcoming ones
 - `date` (datetime.date, optional): The date to fetch earnings for
 - `report_type` (str, optional): The type of earnings to fetch. Uses API alias `report`.
 - `output_format` (OutputFormat, optional): The format of the returned data. Defaults to `OutputFormat.DATAFRAME`.
@@ -1075,7 +1075,7 @@ When using `OutputFormat.INTERNAL`, the `earnings()` method returns a `StockEarn
 - `fiscalQuarter` (list[int]): List of fiscal quarters
 - `date` (list[datetime.datetime | None]): List of earnings dates
 - `reportDate` (list[datetime.datetime | None]): List of report dates
-- `reportTime` (list[str]): List of report times (e.g., "after close", "before open")
+- `reportTime` (list[str]): List of report times: "before open", "after close", "during market hours", or `None` when the source gives only a day
 - `currency` (list[str]): List of currencies
 - `reportedEPS` (list[Decimal]): List of reported EPS values
 - `estimatedEPS` (list[Decimal]): List of estimated EPS values
@@ -1091,7 +1091,7 @@ When `use_human_readable=True`:
 - `Fiscal_Quarter` (list[int]): List of fiscal quarters
 - `Date` (list[datetime.datetime | None]): List of earnings dates
 - `Report_Date` (list[datetime.datetime | None]): List of report dates
-- `Report_Time` (list[str]): List of report times
+- `Report_Time` (list[str]): List of report times: "before open", "after close", "during market hours", or `None` when the source gives only a day
 - `Currency` (list[str]): List of currencies
 - `Reported_EPS` (list[Decimal]): List of reported EPS values
 - `Estimated_EPS` (list[Decimal]): List of estimated EPS values

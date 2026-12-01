@@ -1,9 +1,11 @@
+import datetime
 from typing import Annotated, Any
 
 from marketdata.api_error import api_error_handler
 from marketdata.docs import docs
 from marketdata.input_types.base import OutputFormat, UserUniversalAPIParams
 from marketdata.input_types.stocks import StocksEarningsInput
+from marketdata.internal_settings import _DEFAULT_TIMEZONE
 from marketdata.output_handlers import get_dataframe_output_handler
 from marketdata.output_types.stocks_earnings import (
     StockEarnings,
@@ -18,6 +20,24 @@ from marketdata.resources.base import (
     no_data_result,
 )
 from marketdata.utils import encode_path_segment, is_no_data
+
+
+def _anchor_countback(input_params: StocksEarningsInput) -> StocksEarningsInput:
+    """Set `to_date` to today, in US/Eastern, when `countback` is the only bound.
+
+    Args:
+        input_params: The validated input of the call.
+
+    Returns:
+        A copy with `to_date` set when the input has `countback` and none of
+        `from_date`, `to_date` or `date`; the input itself otherwise.
+    """
+    bounds = (input_params.from_date, input_params.to_date, input_params.date)
+    if input_params.countback is None or any(b is not None for b in bounds):
+        return input_params
+    # Without a bound the API counts back from its default end, 3 years ahead.
+    today = datetime.datetime.now(_DEFAULT_TIMEZONE).date()
+    return input_params.model_copy(update={"to_date": today})
 
 
 @api_error_handler(service="/v1/stocks/earnings/")
@@ -41,7 +61,7 @@ def earnings(
     url = self._build_url(
         path=f"stocks/earnings/{encode_path_segment(symbol)}/",
         user_universal_params=user_universal_params,
-        input_params=input_params,
+        input_params=_anchor_countback(input_params),
         extra_params=kwargs,
         excluded_params=["symbol"],
     )
