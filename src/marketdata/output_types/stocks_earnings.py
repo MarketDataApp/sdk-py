@@ -8,6 +8,10 @@ from marketdata.output_types.money import coerce_numbers
 from marketdata.utils import format_timestamp
 
 
+def _format_dates(dates: list[datetime.datetime | None]) -> list[str | None]:
+    return [None if date is None else date.strftime("%Y-%m-%d") for date in dates]
+
+
 def _format_amounts(amounts: list) -> str:
     """`[1.52, None]`, where the list's own repr would print
     `[Decimal('1.52'), None]`."""
@@ -46,9 +50,6 @@ class StockEarnings:
         ]
 
     def __repr__(self) -> str:
-        def _format_dates(dates):
-            return [date.strftime("%Y-%m-%d") for date in dates]
-
         result = "Stock Earnings:\n"
         result += f"Symbol: {self.symbol}\n"
         result += f"Fiscal Year: {self.fiscalYear}\n"
@@ -120,10 +121,6 @@ class StockEarningsHumanReadable:
         ]
 
     def __repr__(self) -> str:
-
-        def _format_dates(dates):
-            return [date.strftime("%Y-%m-%d") for date in dates]
-
         result = "Stock Earnings:\n"
         result += f"Symbol: {self.Symbol}\n"
         result += f"Fiscal Year: {self.Fiscal_Year}\n"

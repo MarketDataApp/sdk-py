@@ -28,7 +28,8 @@ class StockPrice:
         result += f"Price: {self.mid}\n"
         result += f"Change: {self.change}\n"
         result += f"Change Percent: {self.changepct}\n"
-        result += f"Updated: {self.updated.isoformat()}\n"
+        updated = None if self.updated is None else self.updated.isoformat()
+        result += f"Updated: {updated}\n"
         return result
 
     def __str__(self) -> str:
@@ -78,7 +79,8 @@ class StockPricesHumanReadable:
         result += f"Price: {self.Mid}\n"
         result += f"Change Price: {self.Change_Price}\n"
         result += f"Change Percent: {self.Change_Percent}\n"
-        result += f"Date: {self.Date.isoformat()}\n"
+        date = None if self.Date is None else self.Date.isoformat()
+        result += f"Date: {date}\n"
         return result
 
     def __str__(self) -> str:

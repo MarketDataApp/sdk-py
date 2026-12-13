@@ -122,7 +122,8 @@ class StockQuotesHumanReadable:
         result += f"Change Price: {self.Change_Price}\n"
         result += f"Change Percent: {self.Change_Percent}\n"
         result += f"Volume: {self.Volume}\n"
-        result += f"Date: {self.Date.isoformat()}\n"
+        date = None if self.Date is None else self.Date.isoformat()
+        result += f"Date: {date}\n"
         return result
 
     def __str__(self) -> str:

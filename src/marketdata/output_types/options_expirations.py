@@ -5,6 +5,14 @@ from typing import ClassVar
 from marketdata.utils import format_timestamp
 
 
+def _format_expirations(expirations: list[datetime.datetime | None]) -> str:
+    lines = "\n".join(
+        "None" if expiration is None else expiration.strftime("%Y-%m-%d")
+        for expiration in expirations
+    )
+    return f"Expirations:\n{lines}\n"
+
+
 @dataclass
 class OptionsExpirations:
     s: str
@@ -21,11 +29,7 @@ class OptionsExpirations:
         ]
 
     def __repr__(self) -> str:
-        expirations = [
-            expiration.strftime("%Y-%m-%d") for expiration in self.expirations
-        ]
-        expirations_string = "\n".join(expirations)
-        return f"Expirations:\n{expirations_string}\n"
+        return _format_expirations(self.expirations)
 
     def __str__(self) -> str:
         return self.__repr__()
@@ -47,11 +51,7 @@ class OptionsExpirationsHumanReadable:
         self.Date = None if self.Date is None else format_timestamp(self.Date)
 
     def __repr__(self) -> str:
-        expirations = [
-            expiration.strftime("%Y-%m-%d") for expiration in self.Expirations
-        ]
-        expirations_string = "\n".join(expirations)
-        return f"Expirations:\n{expirations_string}\n"
+        return _format_expirations(self.Expirations)
 
     def __str__(self) -> str:
         return self.__repr__()

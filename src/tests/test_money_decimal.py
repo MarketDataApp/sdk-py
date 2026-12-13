@@ -1441,6 +1441,30 @@ def test_a_null_date_is_none_on_every_internal_model(respx_mock, client, name):
         ), key
 
 
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("stocks.prices", "Updated: None\n"),
+        ("stocks.prices human", "Date: None\n"),
+        ("stocks.quotes human", "Date: None\n"),
+        ("stocks.earnings", "Date: [None, '2026-03-31']\n"),
+        ("stocks.earnings human", "Date: [None, '2026-03-31']\n"),
+        ("options.expirations", "Expirations:\nNone\n2025-12-12\n"),
+        ("options.expirations human", "Expirations:\nNone\n2025-12-19\n"),
+    ],
+)
+def test_internal_models_print_null_dates(respx_mock, client, name, expected):
+    """Printing a result keeps a missing date in its own row (#187)."""
+    case, data = _with_null_dates(name)
+    _respond(respx_mock, case, json.dumps(data).encode())
+
+    result = case.call(client, output_format=OutputFormat.INTERNAL)
+
+    assert expected in repr(result)
+    model = result[0] if isinstance(result, list) else result
+    assert str(model) == repr(model)
+
+
 @pytest.mark.parametrize("library", ["pandas", "polars", "json"])
 @pytest.mark.parametrize("name", [*DATE_KEYS, *OTHER_DATE_KEYS])
 def test_a_null_date_keeps_its_row_on_the_other_decoded_formats(
