@@ -57,6 +57,30 @@ def test_stocks_candles_human_readable_str():
     assert isinstance(str(instance), str)
 
 
+@pytest.mark.parametrize(
+    ("param", "value"),
+    [
+        ("premarket", True),
+        ("premarket", False),
+        ("regular", True),
+        ("regular", False),
+        ("postmarket", True),
+        ("postmarket", False),
+        ("overnight", True),
+        ("overnight", False),
+    ],
+)
+def test_stocks_candles_input_session_filters(param, value):
+    instance = StocksCandlesInput(symbol="AAPL", resolution="1", **{param: value})
+    assert getattr(instance, param) is value
+
+
+@pytest.mark.parametrize("param", ["premarket", "regular", "postmarket", "overnight"])
+def test_stocks_candles_input_session_filters_default_to_none(param):
+    instance = StocksCandlesInput(symbol="AAPL", resolution="1")
+    assert getattr(instance, param) is None
+
+
 def test_stocks_candles_input_resolution_validation():
 
     valid_inputs = [
@@ -1108,3 +1132,57 @@ def test_stocks_candles_intraday_inclusive_api_yields_each_day_once(respx_mock, 
     expected_days = (end - start).days + 1
     assert len(data["t"]) == expected_days
     assert len(set(data["t"])) == expected_days
+
+
+# ------------------------------------------------------- session filters
+
+SESSION_FILTER_URL = "https://api.marketdata.app/v1/stocks/candles/1/AAPL/"
+
+
+@pytest.mark.parametrize(
+    ("param", "value"),
+    [
+        ("premarket", True),
+        ("premarket", False),
+        ("regular", True),
+        ("regular", False),
+        ("postmarket", True),
+        ("postmarket", False),
+        ("overnight", True),
+        ("overnight", False),
+    ],
+)
+def test_stocks_candles_session_filter_reaches_the_wire(
+    load_json, respx_mock, client, param, value
+):
+    """``premarket``, ``regular``, ``postmarket`` and ``overnight`` each reach
+    the wire as the boolean the caller passed, true and false alike."""
+    route = respx_mock.get(SESSION_FILTER_URL).respond(
+        json=load_json("stocks_candles_response_200"), status_code=200
+    )
+
+    client.stocks.candles(
+        symbol="AAPL",
+        resolution="1",
+        output_format=OutputFormat.JSON,
+        **{param: value},
+    )
+
+    assert route.calls.last.request.url.params[param] == str(value).lower()
+
+
+def test_stocks_candles_without_session_filters_sends_none_of_them(
+    load_json, respx_mock, client
+):
+    """Regression: a call that names none of the new filters still sends none
+    of them, as it did before they existed."""
+    route = respx_mock.get(SESSION_FILTER_URL).respond(
+        json=load_json("stocks_candles_response_200"), status_code=200
+    )
+
+    client.stocks.candles(
+        symbol="AAPL", resolution="1", output_format=OutputFormat.JSON
+    )
+
+    params = route.calls.last.request.url.params
+    assert not {"premarket", "regular", "postmarket", "overnight"} & set(params.keys())
