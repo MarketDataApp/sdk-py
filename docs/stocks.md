@@ -334,7 +334,11 @@ Fetches stock candles (OHLCV data) for a symbol with support for various timefra
 - `from_date` (datetime.date, optional): The start date to fetch candles for. When both `from_date` and `to_date` are provided, the date range is automatically split into year-long chunks and fetched concurrently for intraday resolutions (minutely/hourly), within the client's 50 request slots. For non-intraday resolutions (daily/weekly/monthly/yearly), the entire date range is fetched in a single request without splitting.
 - `to_date` (datetime.date, optional): The end date to fetch candles for. When both `from_date` and `to_date` are provided, the date range is automatically split into year-long chunks and fetched concurrently for intraday resolutions (minutely/hourly), within the client's 50 request slots. For non-intraday resolutions (daily/weekly/monthly/yearly), the entire date range is fetched in a single request without splitting.
 - `countback` (int, optional): The number of candles to fetch (alternative to date range)
-- `extended` (bool, optional): Whether to fetch extended candles (pre-market and after-hours data)
+- `extended` (bool, optional): Whether to fetch extended candles (pre-market and after-hours data). Cannot be combined with `premarket`, `regular`, `postmarket` or `overnight`; the API answers 400.
+- `premarket` (bool, optional): Include the pre-market session (04:00 to 09:30 ET) in intraday candles. Intraday resolutions only; the API answers 400 on daily/weekly/monthly/yearly resolutions. Defaults to `False`.
+- `regular` (bool, optional): Include the regular session (09:30 to 16:00 ET, or to the early close) in intraday candles. Set to `False` to return only the other sessions selected. Intraday resolutions only. Defaults to `True`.
+- `postmarket` (bool, optional): Include the post-market session (16:00 to 20:00 ET, or from the early close to 17:00 ET) in intraday candles. Intraday resolutions only. Defaults to `False`.
+- `overnight` (bool, optional): Include the overnight session (21:00 to 04:00 ET) in intraday candles. Intraday resolutions only. Defaults to `False`. When the overnight session is selected (`overnight=True` or `extended=True`), a trading date's candles start at 21:00 ET on the calendar day before it (Sunday for Monday); the SDK sends `from_date` and `to_date` as dates, which select trading dates this way.
 - `adjust_splits` (bool, optional): Whether to adjust for stock splits. Uses API alias `adjustsplits`.
 - `output_format` (OutputFormat, optional): The format of the returned data. Defaults to `OutputFormat.DATAFRAME`.
   - `OutputFormat.DATAFRAME`: Returns a pandas or polars DataFrame (requires pandas or polars to be installed)
@@ -536,6 +540,43 @@ df = client.stocks.candles(
     to_date=datetime.date(2023, 12, 31),
     extended=True,
     adjust_splits=True
+)
+print(df)
+```
+
+**Selecting which intraday sessions to include:**
+
+```python
+import datetime
+from marketdata import MarketDataClient
+
+client = MarketDataClient()
+# Add the pre-market and post-market sessions to the regular one
+df = client.stocks.candles(
+    "AAPL",
+    resolution="1",
+    from_date=datetime.date(2024, 1, 2),
+    to_date=datetime.date(2024, 1, 2),
+    premarket=True,
+    postmarket=True,
+)
+# Only the pre-market session: regular defaults to true, so it is turned off
+only_premarket = client.stocks.candles(
+    "AAPL",
+    resolution="1",
+    from_date=datetime.date(2024, 1, 2),
+    to_date=datetime.date(2024, 1, 2),
+    premarket=True,
+    regular=False,
+)
+# The overnight session: a date-only from_date/to_date names trading dates,
+# so this includes the candles from 21:00 ET the evening before
+overnight = client.stocks.candles(
+    "AAPL",
+    resolution="1",
+    from_date=datetime.date(2024, 1, 2),
+    to_date=datetime.date(2024, 1, 2),
+    overnight=True,
 )
 print(df)
 ```

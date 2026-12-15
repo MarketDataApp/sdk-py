@@ -163,6 +163,236 @@ def test_long_intraday_range_has_no_duplicate_bars_at_chunk_boundaries(
     assert stamps == sorted(stamps)
 
 
+# A fixed, already-elapsed Monday (and the Sunday before it), so the session
+# filter tests below do not depend on today's weekday or on whether the
+# market happens to be open right now.
+SESSION_FILTER_MONDAY = datetime.date(2026, 12, 7)
+SESSION_FILTER_SUNDAY = datetime.date(2026, 12, 6)
+
+
+def _et_minutes_past_midnight(moment: datetime.datetime) -> int:
+    return moment.hour * 60 + moment.minute
+
+
+def test_premarket_session_adds_candles_the_default_call_never_has(
+    live_client: MarketDataClient,
+):
+    """``premarket=True`` adds candles in the 04:00-09:30 ET window; the
+    default call, where ``premarket`` defaults to false, never has one."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        premarket=True,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    assert any(240 <= _et_minutes_past_midnight(candle.t) < 570 for candle in candles)
+
+
+def test_regular_false_excludes_the_regular_session(live_client: MarketDataClient):
+    """``regular=False`` returns only the other sessions selected (here,
+    pre-market): no candle falls in the 09:30-16:00 ET window, where the
+    default call (``regular`` defaults to true) has every candle."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        premarket=True,
+        regular=False,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    assert all(
+        not (570 <= _et_minutes_past_midnight(candle.t) < 960) for candle in candles
+    )
+
+
+def test_postmarket_session_adds_candles_the_default_call_never_has(
+    live_client: MarketDataClient,
+):
+    """``postmarket=True`` adds candles in the 16:00-20:00 ET window; the
+    default call, where ``postmarket`` defaults to false, never has one."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        postmarket=True,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    # Strictly after 16:00: that instant is both the end of the regular
+    # session and the start of this one, so a regular-session candle stamped
+    # exactly there must not count as evidence of the post-market session.
+    assert any(960 < _et_minutes_past_midnight(candle.t) < 1200 for candle in candles)
+
+
+def test_regular_true_keeps_the_regular_session_alongside_another(
+    live_client: MarketDataClient,
+):
+    """``regular=True`` (its own default) still keeps the regular session
+    when another one is added: the default call, where ``premarket``
+    defaults to false, never has a candle in its 04:00-09:30 ET window."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        premarket=True,
+        regular=True,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    has_premarket = any(
+        240 <= _et_minutes_past_midnight(candle.t) < 570 for candle in candles
+    )
+    has_regular = any(
+        570 <= _et_minutes_past_midnight(candle.t) < 960 for candle in candles
+    )
+    assert has_premarket and has_regular
+
+
+def test_premarket_false_leaves_out_the_pre_market_session(
+    live_client: MarketDataClient,
+):
+    """``premarket=False`` (its own default) still leaves out the pre-market
+    session when another one is added: the default call never has a candle
+    after 16:00 ET either, so a post-market candle with none before 09:30
+    shows the explicit false was honoured, not merely never contradicted."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        premarket=False,
+        postmarket=True,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    has_postmarket = any(
+        960 < _et_minutes_past_midnight(candle.t) < 1200 for candle in candles
+    )
+    has_premarket = any(
+        240 <= _et_minutes_past_midnight(candle.t) < 570 for candle in candles
+    )
+    assert has_postmarket and not has_premarket
+
+
+def test_postmarket_false_leaves_out_the_post_market_session(
+    live_client: MarketDataClient,
+):
+    """``postmarket=False`` (its own default) still leaves out the
+    post-market session when another one is added: the default call never
+    has a candle before 09:30 ET either, so a pre-market candle with none
+    after 16:00 shows the explicit false was honoured."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        premarket=True,
+        postmarket=False,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    has_premarket = any(
+        240 <= _et_minutes_past_midnight(candle.t) < 570 for candle in candles
+    )
+    has_postmarket = any(
+        960 < _et_minutes_past_midnight(candle.t) < 1200 for candle in candles
+    )
+    assert has_premarket and not has_postmarket
+
+
+def test_overnight_false_does_not_reach_back_to_the_evening_before(
+    live_client: MarketDataClient,
+):
+    """``overnight=False`` (its own default) still keeps the Monday's candles
+    from starting the Sunday evening before when another session is added:
+    the default call never has a pre-market candle either, so a range that
+    starts on the requested date itself, with pre-market candles present,
+    shows the explicit false was honoured."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        premarket=True,
+        overnight=False,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    has_premarket = any(
+        240 <= _et_minutes_past_midnight(candle.t) < 570 for candle in candles
+    )
+    first = min(candle.t for candle in candles)
+    assert has_premarket and first.date() == SESSION_FILTER_MONDAY
+
+
+def test_overnight_session_starts_the_evening_before_a_date_only_range(
+    live_client: MarketDataClient,
+):
+    """A date-only ``from``/``to`` selects trading dates: with
+    ``overnight=True`` the Monday's candles start at 21:00 ET the Sunday
+    before it, a candle the default call (``overnight`` defaults to false)
+    never has."""
+    candles = live_client.stocks.candles(
+        SYMBOL,
+        resolution="1",
+        from_date=SESSION_FILTER_MONDAY,
+        to_date=SESSION_FILTER_MONDAY,
+        overnight=True,
+        output_format=OutputFormat.INTERNAL,
+    )
+
+    assert candles
+    first = min(candle.t for candle in candles)
+    assert first.date() == SESSION_FILTER_SUNDAY
+    assert (first.hour, first.minute) == (21, 0)
+
+
+@pytest.mark.parametrize("param", ["premarket", "regular", "postmarket", "overnight"])
+def test_session_filter_on_a_daily_resolution_is_a_bad_request(
+    live_client: MarketDataClient, param
+):
+    """Each session filter is for intraday resolutions only; daily candles
+    answer 400 when one is present, whatever its value."""
+    with pytest.raises(BadRequestError) as exc_info:
+        live_client.stocks.candles(
+            SYMBOL, resolution="D", output_format=OutputFormat.INTERNAL, **{param: True}
+        )
+
+    assert exc_info.value.status_code == 400
+
+
+@pytest.mark.parametrize("param", ["premarket", "regular", "postmarket", "overnight"])
+def test_session_filter_combined_with_extended_is_a_bad_request(
+    live_client: MarketDataClient, param
+):
+    """Each session filter refuses to combine with ``extended=True``: the API
+    answers 400 rather than silently picking one of the two."""
+    with pytest.raises(BadRequestError) as exc_info:
+        live_client.stocks.candles(
+            SYMBOL,
+            resolution="1",
+            extended=True,
+            output_format=OutputFormat.INTERNAL,
+            **{param: True},
+        )
+
+    assert exc_info.value.status_code == 400
+
+
 def test_earnings_return_expected_shape(live_client: MarketDataClient):
     earnings = live_client.stocks.earnings(
         SYMBOL, countback=4, output_format=OutputFormat.INTERNAL
