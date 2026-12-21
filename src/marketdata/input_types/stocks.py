@@ -89,7 +89,63 @@ class StocksCandlesInput(BaseInputType):
     )
 
     extended: bool | None = Field(
-        description="Whether to fetch extended candles", default=None
+        description=(
+            "Include every trading session in intraday candles: overnight,"
+            " pre-market, regular and post-market. Since API 5.0.0 this"
+            " includes the overnight session (21:00 to 04:00 ET), so a trading"
+            " date's candles start at 21:00 ET on the calendar day before it;"
+            " for the pre-market and post-market sessions without the"
+            " overnight one, use premarket=true and postmarket=true instead."
+            " Daily and longer resolutions never return extended hours"
+            " candles. Cannot be combined with premarket, regular, postmarket"
+            " or overnight. Default false."
+        ),
+        default=None,
+    )
+
+    premarket: bool | None = Field(
+        description=(
+            "Include the pre-market session (04:00 to 09:30 ET) in intraday"
+            " candles. Intraday resolutions only. Cannot be combined with"
+            " extended=true. Default false."
+        ),
+        default=None,
+    )
+
+    regular: bool | None = Field(
+        description=(
+            "Include the regular session (09:30 to 16:00 ET, or to the early"
+            " close) in intraday candles. Set to false to return only the"
+            " other sessions selected; regular=false with no other session"
+            " selected is refused with a 400 (No session selected). Intraday"
+            " resolutions only. Cannot be combined with extended=true."
+            " Default true."
+        ),
+        default=None,
+    )
+
+    postmarket: bool | None = Field(
+        description=(
+            "Include the post-market session (16:00 to 20:00 ET, or from the"
+            " early close to 17:00 ET) in intraday candles. Intraday"
+            " resolutions only. Cannot be combined with extended=true."
+            " Default false."
+        ),
+        default=None,
+    )
+
+    overnight: bool | None = Field(
+        description=(
+            "Include the overnight session (21:00 to 04:00 ET) in intraday"
+            " candles. Intraday resolutions only. Cannot be combined with"
+            " extended=true. Default false. When selected (overnight=true or"
+            " extended=true), a trading date's candles start at 21:00 ET on"
+            " the calendar day before it; from_date and to_date are sent as"
+            " dates, which select trading dates this way. The session opened"
+            " on Sunday 2026-12-06 at 21:00 ET, so no date before 2026-12-07"
+            " has overnight candles."
+        ),
+        default=None,
     )
 
     adjust_splits: bool | None = Field(
