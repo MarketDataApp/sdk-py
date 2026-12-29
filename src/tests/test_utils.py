@@ -484,6 +484,7 @@ CSV_HEADERS = {"content-type": "text/csv; charset=utf-8"}
     ("status", "body", "expected"),
     [
         (404, '{"s": "no_data"}', True),
+        (204, "", True),
         (200, '0\r\n""\r\n', True),
         (203, '0\r\n""\r\n', True),
         (200, '""\r\n', True),
@@ -508,7 +509,9 @@ CSV_HEADERS = {"content-type": "text/csv; charset=utf-8"}
         (200, "0\r\n" + BOM + '""\r\n', False),
     ],
 )
-def test_is_no_data_recognises_the_404_and_the_csv_placeholder(status, body, expected):
+def test_is_no_data_recognises_the_404_the_204_and_the_csv_placeholder(
+    status, body, expected
+):
     """Issue #89: in CSV format the API renders the empty answer as a 200 with
     a placeholder table (MarketData-App/api#422)."""
     assert is_no_data(_csv_response(body, status)) is expected

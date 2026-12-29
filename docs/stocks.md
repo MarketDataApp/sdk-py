@@ -54,7 +54,7 @@ Fetches stock prices for one or more symbols. This method includes API status ch
 - If `output_format=OutputFormat.CSV`: A string containing the filename where CSV data was written
 - Raises a `BaseMarketdataException` subclass if an error occurs (rate limits, validation errors, request failures, etc.); see the [README](../README.md#error-handling)
 
-> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, see the [README](../README.md#no-data-is-not-an-error)), or raises.
+> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, or `204` for a `Mode.CACHED` request that is not in the cache, see the [README](../README.md#no-data-is-not-an-error)), or raises.
 
 #### Examples
 
@@ -182,7 +182,7 @@ Fetches stock quotes for one or more symbols. This method includes API status ch
 - If `output_format=OutputFormat.CSV`: A string containing the filename where CSV data was written
 - Raises a `BaseMarketdataException` subclass if an error occurs (rate limits, validation errors, request failures, etc.); see the [README](../README.md#error-handling)
 
-> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, see the [README](../README.md#no-data-is-not-an-error)), or raises.
+> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, or `204` for a `Mode.CACHED` request that is not in the cache, see the [README](../README.md#no-data-is-not-an-error)), or raises.
 
 #### Examples
 

@@ -620,6 +620,25 @@ def test_merge_accepts_a_203_as_a_usable_answer():
     assert ResponseMeta._merge([partial, empty]).request_id == "partial"
 
 
+def test_merge_prefers_a_204_to_a_404_when_no_answer_has_data():
+    """A cache miss can be asked again live, so it speaks for the call."""
+    missing = ResponseMeta(404, "no-data", limits(0, 99))
+    uncached = ResponseMeta(204, "cache-miss", limits(0, 99))
+
+    for order in ([missing, uncached], [uncached, missing]):
+        merged = ResponseMeta._merge(order)
+        assert (merged.status_code, merged.request_id) == (204, "cache-miss")
+
+
+def test_merge_prefers_an_answer_with_data_to_a_204():
+    uncached = ResponseMeta(204, "cache-miss", limits(0, 99))
+    cached = ResponseMeta(203, "cache-hit", limits(1, 98))
+
+    for order in ([cached, uncached], [uncached, cached]):
+        merged = ResponseMeta._merge(order)
+        assert (merged.status_code, merged.request_id) == (203, "cache-hit")
+
+
 def test_merge_of_nothing_is_a_value_error():
     with pytest.raises(ValueError, match="empty list"):
         ResponseMeta._merge([])

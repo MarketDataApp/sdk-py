@@ -121,11 +121,11 @@ def is_no_data(response: Response) -> bool:
     """True for the API's empty answer to a valid question.
 
     ``MarketDataClient._raise_for_status`` lets exactly one 404 through: the
-    one without an ``errmsg``. In CSV format the same answer arrives as a
-    ``200`` whose body is a placeholder table; byte order marks in front of
-    it are ignored.
+    one without an ``errmsg``. A ``204`` is a cache-only request the cache
+    could not serve. In CSV format the 404 answer arrives as a ``200`` whose
+    body is a placeholder table; byte order marks in front of it are ignored.
     """
-    if response.status_code == 404:
+    if response.status_code in (204, 404):
         return True
     if response.status_code not in VALID_STATUS_CODES:
         return False

@@ -337,8 +337,8 @@ class MarketDataClient:
             **kwargs: Passed to ``httpx.Client.request``.
 
         Returns:
-            The response, including a 404 without ``errmsg``, which is the
-            API's "no data" answer.
+            The response, including a 404 without ``errmsg`` and a 204, which
+            are the API's "no data" answers.
 
         Raises:
             RateLimitError: The pre-flight check refused the request, or the

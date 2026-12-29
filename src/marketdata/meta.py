@@ -73,6 +73,8 @@ class ResponseMeta:
     chunk that answered ``no_data`` and was dropped from the merge. That
     matters most for ``request_id``: it is the id to quote in a support
     ticket, and it must name a request that produced part of this result.
+    When no answer had data, a ``204`` (not in the cache, so a live request
+    may find it) speaks before a ``404``.
 
     On the metadata of a call that raised a ``MarketdataHttpError`` or
     ``RateLimitError``, ``status_code`` and ``request_id`` are those of the
@@ -165,7 +167,7 @@ class ResponseMeta:
 
         The one an SDK HTTP ``error`` carries (a blank one when it carries
         none), else the last one in ``metas`` with a usable status, else the
-        last one.
+        last 204, else the last one.
         """
         if isinstance(error, (MarketdataHttpError, RateLimitError)):
             # A non-httpx response falls through: raising here would mask `error`.
@@ -174,7 +176,8 @@ class ResponseMeta:
             if isinstance(error.response, Response):
                 return cls.from_response(error.response, None)
         usable = [meta for meta in metas if meta.status_code in VALID_STATUS_CODES]
-        return usable[-1] if usable else metas[-1]
+        uncached = [meta for meta in metas if meta.status_code == 204]
+        return (usable or uncached or metas)[-1]
 
 
 class ResultList(list):

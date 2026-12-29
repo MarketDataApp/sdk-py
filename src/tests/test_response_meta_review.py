@@ -474,13 +474,13 @@ def test_a_response_that_is_not_an_httpx_response_does_not_break_the_merge():
 def test_the_no_usable_answer_error_names_the_answer_that_is_not_empty(
     respx_mock, client, answer_order
 ):
-    """One symbol has no data and the other answers a 204."""
+    """One symbol has no data and the other answers a 202."""
     respx_mock.get(CALL_URL).respond(
         json={"s": "no_data"}, status_code=404, headers={"cf-ray": "empty-1"}
     )
     respx_mock.get(PUT_URL).mock(
         side_effect=answer_order().after_the_others(
-            httpx.Response(204, headers={"cf-ray": "odd-1"})
+            httpx.Response(202, headers={"cf-ray": "odd-1"})
         )
     )
 
@@ -488,8 +488,8 @@ def test_the_no_usable_answer_error_names_the_answer_that_is_not_empty(
         client.options.quotes(SYMBOLS, output_format=OutputFormat.JSON)
 
     assert exc_info.value.message == "No responses from API"
-    assert (exc_info.value.status_code, exc_info.value.request_id) == (204, "odd-1")
-    assert _speaker(get_meta(exc_info.value)) == (204, "odd-1")
+    assert (exc_info.value.status_code, exc_info.value.request_id) == (202, "odd-1")
+    assert _speaker(get_meta(exc_info.value)) == (202, "odd-1")
 
 
 def test_the_no_usable_answer_error_names_the_first_such_answer(
@@ -506,7 +506,7 @@ def test_the_no_usable_answer_error_names_the_first_such_answer(
         )
     )
     respx_mock.get(f"https://api.marketdata.app/v1/options/quotes/{third}/").respond(
-        status_code=204, headers={"cf-ray": "odd-2"}
+        status_code=205, headers={"cf-ray": "odd-2"}
     )
 
     with pytest.raises(marketdata.MarketdataHttpError) as exc_info:

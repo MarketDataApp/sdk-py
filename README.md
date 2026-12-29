@@ -507,6 +507,7 @@ One class per kind of failure, mapped from the HTTP status the API answered (SDK
 | 403 | `ForbiddenError`, with `authorized_ip` when the block is by IP | no |
 | 404 with an error message | `NotFoundError` | no |
 | 404 with `s: "no_data"` | none: the call returns an **empty result** (see below) | |
+| 204, when a `Mode.CACHED` request is not in the cache | none: the call returns an **empty result** (see below) | |
 | 429 | `RateLimitError`, with `retry_after` in seconds when the API sent it | no |
 | 500 | `InternalError` | no |
 | 501 and above | `ServerError` | yes, exponential backoff |
@@ -532,6 +533,19 @@ When the API has no data for a valid question (candles over a weekend, news for 
 | `CSV` | a file with the header row only (the requested columns under `columns=`; an empty file under `add_headers=False`) |
 
 For the fan-out calls, a chunk (`stocks.candles`) or a symbol (`options.quotes`) with no data is simply absent from the merged result; the whole call is empty only when every part is. In CSV output the merged file keeps the header the API sent (the requested columns, the human-readable names) and every row of every part; a part whose body is not a CSV of that resource raises `ParseError`. On the other formats the parts are merged on the model's columns among those the API sent, in the order it sent them (the request order under `columns=`), and a part that lacks one of them, carries one that is not a list as long as its others, or whose body is not a JSON object of that resource, raises `ParseError` too: merged, it would put the next part's values on its rows. A value the model cannot read raises `ParseError` naming the part it came from.
+
+A `Mode.CACHED` request that the API cannot serve from its cache is answered with an empty `204`, at no credit cost, and gives the same empty result. The two mean different things: after a `204` the same request in `Mode.LIVE` may have data, after a `404` it does not. `marketdata.get_meta(result).status_code` tells them apart, except on `INTERNAL` results that are `None`, which carry no metadata. With several symbols in `options.quotes`, the status is `203` or `200` when any of them has data, and `204` when none has and at least one was not in the cache:
+
+```python
+import marketdata
+from marketdata import MarketDataClient, Mode
+
+client = MarketDataClient()
+
+quotes = client.options.quotes("AAPL271217C00250000", mode=Mode.CACHED)
+if marketdata.get_meta(quotes).status_code == 204:
+    quotes = client.options.quotes("AAPL271217C00250000", mode=Mode.LIVE)
+```
 
 The API renders the CSV empty answer as a `200` with a placeholder body instead of a `404` (MarketData-App/api#422); the SDK recognises it, so CSV output behaves as above.
 
