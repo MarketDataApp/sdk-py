@@ -13,7 +13,7 @@ utilities = client.utilities
 
 All three methods include automatic retry logic. They never consume API credits, and `status()` and `headers()` work without a token (demo mode). See the [README](../README.md) for general information about error handling, retry mechanisms, and output formats.
 
-These endpoints live at the API root (`/status/`, `/headers/`, `/user/`), only speak JSON and accept no query parameters. The SDK therefore sends them bare and produces every output format client-side from the decoded JSON. Of the universal parameters, only `output_format` and `filename` apply.
+These endpoints live at the API root (`/status/`, `/headers/`, `/user/`), only speak JSON and accept no query parameters. The SDK therefore sends them bare and produces every output format client-side from the decoded JSON. Of the universal parameters, only `output_format` and `filename` apply. There is no cached mode here, so an empty result, `None` on `OutputFormat.INTERNAL` for `headers()` and `user()`, never stands for a cache miss.
 
 ## Columns a model does not declare
 

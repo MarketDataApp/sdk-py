@@ -59,7 +59,7 @@ Fetches available expiration dates for a given symbol. This method includes API 
 - If `output_format=OutputFormat.CSV`: A string containing the filename where CSV data was written
 - Raises a `BaseMarketdataException` subclass if an error occurs (rate limits, validation errors, request failures, etc.); see the [README](../README.md#error-handling)
 
-> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, see the [README](../README.md#no-data-is-not-an-error)), or raises.
+> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, or `204` for a `Mode.CACHED` request that is not in the cache, see the [README](../README.md#no-data-is-not-an-error)), or raises. On `OutputFormat.INTERNAL` that empty result is `None`, which carries no metadata, so `get_meta(result).cache_miss` cannot tell the two there.
 
 #### Examples
 
@@ -534,7 +534,7 @@ Fetches the option symbol for a given lookup string. The lookup string should co
 - If `output_format=OutputFormat.CSV`: A string containing the filename where CSV data was written
 - Raises a `BaseMarketdataException` subclass if an error occurs (rate limits, validation errors, request failures, etc.); see the [README](../README.md#error-handling)
 
-> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, see the [README](../README.md#no-data-is-not-an-error)), or raises.
+> **Note:** The method returns the requested output, an empty result when the API has no data for the query (`404` with `s: "no_data"`, or `204` for a `Mode.CACHED` request that is not in the cache, see the [README](../README.md#no-data-is-not-an-error)), or raises. On `OutputFormat.INTERNAL` that empty result is `None`, which carries no metadata, so `get_meta(result).cache_miss` cannot tell the two there.
 
 #### Examples
 
@@ -685,7 +685,7 @@ Fetches options quotes for one or more option symbols. This method includes API 
 - If `output_format=OutputFormat.CSV`: A string containing the filename where CSV data was written (merged from all requested symbols)
 - Raises a `BaseMarketdataException` subclass if an error occurs (rate limits, validation errors, request failures, no valid responses received, etc.); see the [README](../README.md#error-handling)
 
-> **Note:** The method returns the requested output, an empty result when the API has no data for every symbol (`404` with `s: "no_data"`, or `204` for a `Mode.CACHED` request that is not in the cache, see the [README](../README.md#no-data-is-not-an-error)), or raises. The method uses concurrent requests, within the client's 50 request slots (see the [README](../README.md#concurrent-requests)), to fetch quotes for multiple symbols efficiently. On `OutputFormat.INTERNAL` that empty result is `None`, which carries no metadata, so `get_meta(result).cache_miss` cannot tell the two there.
+> **Note:** The method returns the requested output, an empty result when the API has no data for every symbol (`404` with `s: "no_data"`, or `204` for a `Mode.CACHED` request that is not in the cache, see the [README](../README.md#no-data-is-not-an-error)), or raises. A symbol with no data is left out of the result, and `get_meta(result).cache_miss` is `True` when a `204` is the reason. The method uses concurrent requests, within the client's 50 request slots (see the [README](../README.md#concurrent-requests)), to fetch quotes for multiple symbols efficiently. On `OutputFormat.INTERNAL` the empty result is `None`, which carries no metadata, so `get_meta(result).cache_miss` cannot tell the two there.
 
 #### Examples
 
