@@ -17,7 +17,7 @@ class StockCandle:
     # renaming it to satisfy E741 would be a breaking change.
     l: Decimal  # noqa: E741
     c: Decimal
-    v: int
+    v: int | float
 
     def __post_init__(self):
         """Give the numbers their annotated types and read the dates; a null date stays ``None``."""
@@ -47,7 +47,7 @@ class StockCandlesHumanReadable:
     High: Decimal
     Low: Decimal
     Close: Decimal
-    Volume: int
+    Volume: int | float
 
     def __post_init__(self):
         """Give the numbers their annotated types and read the dates; a null date stays ``None``."""

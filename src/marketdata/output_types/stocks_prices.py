@@ -12,9 +12,9 @@ from marketdata.utils import format_timestamp
 class StockPrice:
     s: str
     symbol: str
-    mid: Decimal
-    change: Decimal
-    changepct: float
+    mid: Decimal | None
+    change: Decimal | None
+    changepct: float | None
     updated: datetime.datetime | None
 
     def __post_init__(self):
@@ -62,9 +62,9 @@ class StockPricesHumanReadable:
     }
 
     Symbol: str
-    Mid: Decimal
-    Change_Price: Decimal
-    Change_Percent: float
+    Mid: Decimal | None
+    Change_Price: Decimal | None
+    Change_Percent: float | None
     Date: datetime.datetime | None
 
     def __post_init__(self):

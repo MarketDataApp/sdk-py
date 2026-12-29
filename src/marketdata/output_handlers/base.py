@@ -119,6 +119,10 @@ class BaseOutputHandler(ABC):
                 kinds[column] = date_kind
             elif scalar is Decimal:
                 kinds[column] = float
+            elif annotation == (int | float):
+                # Keep the integer schema for empty stock volume columns.
+                # Both frame handlers leave fractional values as floats.
+                kinds[column] = int
             elif scalar in (float, int, bool, str):
                 kinds[column] = scalar
         return kinds
