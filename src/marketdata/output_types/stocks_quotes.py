@@ -21,15 +21,15 @@ class StockQuote:
     )
 
     symbol: str
-    ask: Decimal
-    askSize: int
-    bid: Decimal
-    bidSize: int
-    mid: Decimal
-    last: Decimal
-    change: Decimal
-    changepct: float
-    volume: int
+    ask: Decimal | None
+    askSize: int | None
+    bid: Decimal | None
+    bidSize: int | None
+    mid: Decimal | None
+    last: Decimal | None
+    change: Decimal | None
+    changepct: float | None
+    volume: int | None
     updated: datetime.datetime | None
     fiftyTwoWeekHigh: Decimal | None = None
     fiftyTwoWeekLow: Decimal | None = None
@@ -40,7 +40,7 @@ class StockQuote:
         self.updated = None if self.updated is None else format_timestamp(self.updated)
 
     @property
-    def change_percent(self) -> float:
+    def change_percent(self) -> float | None:
         return self.changepct
 
     def __repr__(self) -> str:
@@ -92,15 +92,15 @@ class StockQuotesHumanReadable:
     )
 
     Symbol: str
-    Ask: Decimal
-    Ask_Size: int
-    Bid: Decimal
-    Bid_Size: int
-    Mid: Decimal
-    Last: Decimal
-    Change_Price: Decimal
-    Change_Percent: float
-    Volume: int
+    Ask: Decimal | None
+    Ask_Size: int | None
+    Bid: Decimal | None
+    Bid_Size: int | None
+    Mid: Decimal | None
+    Last: Decimal | None
+    Change_Price: Decimal | None
+    Change_Percent: float | None
+    Volume: int | None
     Date: datetime.datetime | None
     Fifty_Two_Week_High: Decimal | None = None
     Fifty_Two_Week_Low: Decimal | None = None

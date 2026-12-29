@@ -93,7 +93,7 @@ prices = client.stocks.prices("AAPL", output_format=OutputFormat.INTERNAL)
 prices = client.stocks.prices(symbols="AAPL", output_format=OutputFormat.INTERNAL)
 
 for price in prices:
-    print(f"{price.symbol}: ${price.mid} ({price.change_percent}%)")
+    print(f"{price.symbol}: ${price.mid} ({price.changepct}%)")
 ```
 
 **Get prices as JSON:**
@@ -899,10 +899,9 @@ When using `OutputFormat.INTERNAL`, the `prices()` method returns a list of `Sto
 ### StockPrice Properties
 
 - `symbol` (str): Stock symbol (e.g., "AAPL")
-- `mid` (Decimal): Mid price
-- `change` (Decimal): Price change
-- `change_percent` (property): Alias for `changepct` - percentage change
-- `changepct` (float): Percentage change (raw field name)
+- `mid` (Decimal | None): Mid price
+- `change` (Decimal | None): Price change
+- `changepct` (float | None): Percentage change (raw field name)
 - `s` (str): Status string
 - `updated` (datetime.datetime | None): Last update timestamp
 
@@ -910,9 +909,9 @@ When using `OutputFormat.INTERNAL`, the `prices()` method returns a list of `Sto
 
 When `use_human_readable=True`:
 - `Symbol` (str): Stock symbol (e.g., "AAPL")
-- `Mid` (Decimal): Mid price
-- `Change_Price` (Decimal): Price change
-- `Change_Percent` (float): Percentage change
+- `Mid` (Decimal | None): Mid price
+- `Change_Price` (Decimal | None): Price change
+- `Change_Percent` (float | None): Percentage change
 - `Date` (datetime.datetime | None): Last update timestamp
 
 ### Example Usage
@@ -930,7 +929,7 @@ for price in prices:
     print(f"Symbol: {price.symbol}")
     print(f"Mid Price: ${price.mid}")
     print(f"Change: ${price.change}")
-    print(f"Change Percent: {price.change_percent}%")
+    print(f"Change Percent: {price.changepct}%")
     print(f"Status: {price.s}")
     print(f"Updated: {price.updated}")
     print("---")
@@ -965,16 +964,16 @@ When using `OutputFormat.INTERNAL`, the `quotes()` method returns a list of `Sto
 ### StockQuote Properties
 
 - `symbol` (str): Stock symbol (e.g., "AAPL")
-- `ask` (Decimal): Ask price
-- `askSize` (int): Ask size
-- `bid` (Decimal): Bid price
-- `bidSize` (int): Bid size
-- `mid` (Decimal): Mid price
-- `last` (Decimal): Last trade price
-- `change` (Decimal): Price change
-- `change_percent` (property): Alias for `changepct` - percentage change
-- `changepct` (float): Percentage change (raw field name)
-- `volume` (int): Trading volume
+- `ask` (Decimal | None): Ask price
+- `askSize` (int | None): Ask size
+- `bid` (Decimal | None): Bid price
+- `bidSize` (int | None): Bid size
+- `mid` (Decimal | None): Mid price
+- `last` (Decimal | None): Last trade price
+- `change` (Decimal | None): Price change
+- `change_percent` (property, float | None): Alias for `changepct`
+- `changepct` (float | None): Percentage change (raw field name)
+- `volume` (int | None): Trading volume
 - `updated` (datetime.datetime | None): Last update timestamp
 - `fiftyTwoWeekHigh` (Decimal | None): 52-week high, the API's `52weekHigh`; `None` unless `use_52_week=True`
 - `fiftyTwoWeekLow` (Decimal | None): 52-week low, the API's `52weekLow`; `None` unless `use_52_week=True`
@@ -983,15 +982,15 @@ When using `OutputFormat.INTERNAL`, the `quotes()` method returns a list of `Sto
 
 When `use_human_readable=True`:
 - `Symbol` (str): Stock symbol (e.g., "AAPL")
-- `Ask` (Decimal): Ask price
-- `Ask_Size` (int): Ask size
-- `Bid` (Decimal): Bid price
-- `Bid_Size` (int): Bid size
-- `Mid` (Decimal): Mid price
-- `Last` (Decimal): Last trade price
-- `Change_Price` (Decimal): Price change
-- `Change_Percent` (float): Percentage change
-- `Volume` (int): Trading volume
+- `Ask` (Decimal | None): Ask price
+- `Ask_Size` (int | None): Ask size
+- `Bid` (Decimal | None): Bid price
+- `Bid_Size` (int | None): Bid size
+- `Mid` (Decimal | None): Mid price
+- `Last` (Decimal | None): Last trade price
+- `Change_Price` (Decimal | None): Price change
+- `Change_Percent` (float | None): Percentage change
+- `Volume` (int | None): Trading volume
 - `Date` (datetime.datetime | None): Last update timestamp
 - `Fifty_Two_Week_High` (Decimal | None): 52-week high, the API's `52 Week High`; `None` unless `use_52_week=True`
 - `Fifty_Two_Week_Low` (Decimal | None): 52-week low, the API's `52 Week Low`; `None` unless `use_52_week=True`
@@ -1030,7 +1029,7 @@ When using `OutputFormat.INTERNAL`, the `candles()` method returns a list of `St
 - `h` (Decimal): High price
 - `l` (Decimal): Low price
 - `c` (Decimal): Close price
-- `v` (int): Volume
+- `v` (int | float): Volume, which can be fractional after a split adjustment
 
 ### StockCandlesHumanReadable Properties
 
@@ -1040,7 +1039,7 @@ When `use_human_readable=True`:
 - `High` (Decimal): High price
 - `Low` (Decimal): Low price
 - `Close` (Decimal): Close price
-- `Volume` (int): Volume
+- `Volume` (int | float): Volume, which can be fractional after a split adjustment
 
 ### Example Usage
 

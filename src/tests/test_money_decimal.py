@@ -381,9 +381,8 @@ def _holds_decimal(value) -> bool:
 
 def _money_holds_decimals_and_nothing_else(result) -> int:
     """Walk an INTERNAL result: every money value is a Decimal, no other field
-    holds one, and a field annotated `int` (a size, a count, a day) holds
-    ints, as the plain parse gives them. Returns how many money values it
-    checked."""
+    holds one, and integer fields hold ints unless they also allow floats
+    (split-adjusted stock volume). Returns how many money values it checked."""
     checked = 0
     for model in result if isinstance(result, list) else [result]:
         hints = typing.get_type_hints(type(model))
@@ -397,7 +396,8 @@ def _money_holds_decimals_and_nothing_else(result) -> int:
                 continue
             assert not _holds_decimal(value), name
             if name in hints and _mentions(hints[name], int):
-                assert all(type(item) is int for item in present), name
+                allowed = (int, float) if _mentions(hints[name], float) else (int,)
+                assert all(type(item) in allowed for item in present), name
     return checked
 
 
@@ -476,6 +476,71 @@ def test_money_is_decimal_and_every_other_number_keeps_its_type(
     result = case.call(client, output_format=OutputFormat.INTERNAL)
 
     assert _money_holds_decimals_and_nothing_else(result) > 0
+
+
+@pytest.mark.parametrize(
+    "name, column", [("stocks.candles", "v"), ("stocks.candles human", "Volume")]
+)
+def test_split_adjusted_stock_volume_can_be_fractional(
+    respx_mock, client, name, column
+):
+    """A split can leave a fraction of a share. Keep whole volumes as ints."""
+    case = MONEY_CASES[name]
+    data = _load_fixture(case.fixture)
+    data[column][0] = 12.5
+    _respond(respx_mock, case, json.dumps(data).encode())
+
+    candles = case.call(client, output_format=OutputFormat.INTERNAL)
+
+    assert typing.get_type_hints(type(candles[0]))[column] == int | float
+    assert getattr(candles[0], column) == 12.5
+    assert type(getattr(candles[1], column)) is int
+    assert _money_holds_decimals_and_nothing_else(candles) > 0
+
+
+@pytest.mark.parametrize("handler", ["pandas", "polars"])
+@pytest.mark.parametrize(
+    "name, column", [("stocks.candles", "v"), ("stocks.candles human", "Volume")]
+)
+def test_stock_volume_frames_keep_fractional_values(
+    respx_mock, client, name, column, handler
+):
+    """The integer dtype for empty frames must never truncate split adjustments."""
+    case = MONEY_CASES[name]
+    data = _load_fixture(case.fixture)
+    data[column][0] = 12.5
+    _respond(respx_mock, case, json.dumps(data).encode())
+
+    with patch("marketdata.output_handlers.DATAFRAME_HANDLERS_PRIORITY", [handler]):
+        frame = case.call(client, output_format=OutputFormat.DATAFRAME)
+
+    assert frame[column].to_list()[0] == 12.5
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["stocks.quotes", "stocks.quotes human", "stocks.prices", "stocks.prices human"],
+)
+def test_missing_stock_quote_or_price_keeps_nullable_numbers(respx_mock, client, name):
+    """For an unavailable symbol the API keeps the row with null numeric values."""
+    case = MONEY_CASES[name]
+    data = _load_fixture(case.fixture)
+    for key in data:
+        if key not in ("s", "symbol", "Symbol"):
+            data[key][0] = None
+    _respond(respx_mock, case, json.dumps(data).encode())
+
+    row = case.call(client, output_format=OutputFormat.INTERNAL)[0]
+
+    hints = typing.get_type_hints(type(row))
+    for field in dataclasses.fields(row):
+        if field.name not in ("s", "symbol", "Symbol"):
+            assert getattr(row, field.name) is None, field.name
+            assert _mentions(hints[field.name], type(None)), field.name
+    if isinstance(row, StockQuote):
+        assert row.change_percent is None
+        prop = typing.get_type_hints(StockQuote.change_percent.fget)
+        assert prop["return"] == float | None
 
 
 @pytest.mark.parametrize("case", OTHER_CASES.values(), ids=OTHER_CASES.keys())
