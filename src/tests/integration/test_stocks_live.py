@@ -1,6 +1,7 @@
 """Live tests for the stocks resource: prices, quotes, candles, earnings, news."""
 
 import datetime
+import pathlib
 from decimal import Decimal
 
 import pytest
@@ -249,20 +250,42 @@ def test_no_data_answer_is_an_empty_result(live_client: MarketDataClient):
     assert candles == []
 
 
+@pytest.mark.parametrize("output_format", list(OutputFormat))
 def test_a_cached_quote_is_a_row_or_an_empty_cache_miss(
-    live_client: MarketDataClient,
+    live_client: MarketDataClient, tmp_path: pathlib.Path, output_format: OutputFormat
 ):
-    """The cache decides which of the two answers comes: a 203 with the row,
-    or a 204, which is the empty result with ``cache_miss``."""
-    quotes = live_client.stocks.quotes(
-        SYMBOL, mode=Mode.CACHED, maxage="1min", output_format=OutputFormat.INTERNAL
+    """A cached quote is one row, or a 204: the empty result with ``cache_miss``.
+
+    In the regular session the answer is a 204, because no cached quote is 999
+    days old. Outside it the API serves the last close, whatever the ages are,
+    and refuses ``extended=True`` with a 400.
+    """
+    csv_options = (
+        {"filename": tmp_path / "quotes.csv"}
+        if output_format == OutputFormat.CSV
+        else {}
+    )
+    result = live_client.stocks.quotes(
+        SYMBOL,
+        mode=Mode.CACHED,
+        minage="999d",
+        maxage="999d",
+        extended=False,
+        output_format=output_format,
+        **csv_options,
     )
 
-    meta = get_meta(quotes)
-    assert (meta.status_code, len(quotes), meta.cache_miss) in [
-        (203, 1, False),
-        (204, 0, True),
-    ]
+    if output_format == OutputFormat.CSV:
+        lines = pathlib.Path(result).read_text(encoding="utf-8").splitlines()
+        rows = len(lines) - 1
+    elif output_format == OutputFormat.JSON:
+        rows = len(result.get("symbol", []))
+    else:
+        rows = len(result)
+
+    meta = get_meta(result)
+    missed = meta.status_code == 204
+    assert (rows, meta.cache_miss) == (0 if missed else 1, missed)
 
 
 def test_unknown_symbol_is_a_bad_request(live_client: MarketDataClient):
