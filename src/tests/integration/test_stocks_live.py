@@ -6,7 +6,13 @@ from decimal import Decimal
 import pytest
 from freezegun import freeze_time
 
-from marketdata import BadRequestError, MarketDataClient, OutputFormat
+from marketdata import (
+    BadRequestError,
+    MarketDataClient,
+    Mode,
+    OutputFormat,
+    get_meta,
+)
 from marketdata.output_types.stocks_candles import StockCandle
 from marketdata.output_types.stocks_earnings import StockEarnings
 from marketdata.output_types.stocks_news import StockNews
@@ -241,6 +247,22 @@ def test_no_data_answer_is_an_empty_result(live_client: MarketDataClient):
     )
 
     assert candles == []
+
+
+def test_a_cached_quote_is_a_row_or_an_empty_cache_miss(
+    live_client: MarketDataClient,
+):
+    """The cache decides which of the two answers comes: a 203 with the row,
+    or a 204, which is the empty result with ``cache_miss``."""
+    quotes = live_client.stocks.quotes(
+        SYMBOL, mode=Mode.CACHED, maxage="1min", output_format=OutputFormat.INTERNAL
+    )
+
+    meta = get_meta(quotes)
+    assert (meta.status_code, len(quotes), meta.cache_miss) in [
+        (203, 1, False),
+        (204, 0, True),
+    ]
 
 
 def test_unknown_symbol_is_a_bad_request(live_client: MarketDataClient):

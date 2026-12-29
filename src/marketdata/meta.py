@@ -73,8 +73,12 @@ class ResponseMeta:
     chunk that answered ``no_data`` and was dropped from the merge. That
     matters most for ``request_id``: it is the id to quote in a support
     ticket, and it must name a request that produced part of this result.
-    When no answer had data, a ``204`` (not in the cache, so a live request
-    may find it) speaks before a ``404``.
+    When no answer had data, a ``204`` speaks before a ``404``.
+
+    ``cache_miss`` is true when the API answered ``204`` to at least one
+    request of the call: a ``Mode.CACHED`` request for data that is not in its
+    cache. That symbol or chunk is missing from the result, whatever
+    ``status_code`` says, and the same request in ``Mode.LIVE`` may have it.
 
     On the metadata of a call that raised a ``MarketdataHttpError`` or
     ``RateLimitError``, ``status_code`` and ``request_id`` are those of the
@@ -102,6 +106,7 @@ class ResponseMeta:
     rate_limits: UserRateLimits | None
     responses: int = 1
     detected_ip: str | None = None
+    cache_miss: bool = False
 
     @classmethod
     def from_response(
@@ -112,6 +117,7 @@ class ResponseMeta:
             request_id=read_header(response, HEADER_REQUEST_ID),
             rate_limits=rate_limits,
             detected_ip=read_header(response, HEADER_DETECTED_IP),
+            cache_miss=response.status_code == 204,
         )
 
     @classmethod
@@ -157,6 +163,7 @@ class ResponseMeta:
             rate_limits=rate_limits,
             responses=len(metas),
             detected_ip=detected_ip,
+            cache_miss=any(meta.cache_miss for meta in metas),
         )
 
     @classmethod
