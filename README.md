@@ -156,7 +156,7 @@ print(meta.request_id)                      # the cf-ray id, for support, or Non
 print(meta.rate_limits)                     # "Credits used X/Y, remaining: Z, reset at: ISO timestamp"
 ```
 
-`get_meta()` works on every output format: record lists, single objects, JSON dicts and CSV paths (they stay `list`, `dict` and `str` for `isinstance`), pandas DataFrames (also reachable as `df.attrs["marketdata"]`) and polars DataFrames. For a call made of several requests (candle chunks, option symbols, retried attempts) `credits_consumed` adds up, `credits_remaining` is the lowest count seen in the newest reset window, and `meta.responses` says how many responses are behind the result. `status_code` and `request_id` describe one response, so they come from the last one that could have contributed to the result, never from a symbol or chunk that answered "no data" and was dropped from the merge, which matters because `request_id` is what you quote in a support ticket; it is `None` when the answer carried no usable `cf-ray`. On the metadata of a call that raised, they describe the request the exception is about, the one a ticket would be about, so they agree with `exc.status_code` and `exc.request_id` (where the exception says `"N/A"`, the metadata says `None`): the response the exception carries, or `0` and `None` when the SDK has no response for that request (a network failure, the pre-flight refusal, a body that does not match its `Content-Encoding`). An exception that is not the SDK's own (a `FileExistsError` from the CSV write) does not say which request caused it, so there they follow the rule of a successful call. `rate_limits` is `None` when the API sent no credit headers (`utilities.status()` and `utilities.headers()`), and the only result that cannot carry metadata is `None` itself (a single-object endpoint with no data). `meta.detected_ip` is the address the API saw the call come from, on every answer it serves, the empty one included.
+`get_meta()` works on every output format: record lists, single objects, JSON dicts and CSV paths (they stay `list`, `dict` and `str` for `isinstance`), pandas DataFrames (also reachable as `df.attrs["marketdata"]`) and polars DataFrames. For a call made of several requests (candle chunks, option symbols, retried attempts) `credits_consumed` adds up, `credits_remaining` is the lowest count seen in the newest reset window, and `meta.responses` says how many responses are behind the result. `status_code` and `request_id` describe one response, so they come from the last one that could have contributed to the result, never from a symbol or chunk that answered "no data" and was dropped from the merge, which matters because `request_id` is what you quote in a support ticket; it is `None` when the answer carried no usable `cf-ray`. On the metadata of a call that raised, they describe the request the exception is about, the one a ticket would be about, so they agree with `exc.status_code` and `exc.request_id` (where the exception says `"N/A"`, the metadata says `None`): the response the exception carries, or `0` and `None` when the SDK has no response for that request (a network failure, the pre-flight refusal, a body that does not match its `Content-Encoding`). An exception that is not the SDK's own (a `FileExistsError` from the CSV write) does not say which request caused it, so there they follow the rule of a successful call. `rate_limits` is `None` when the API sent no credit headers (`utilities.status()` and `utilities.headers()`), and the only result that cannot carry metadata is `None` itself (a single-object endpoint with no data). `meta.detected_ip` is the address the API saw the call come from, on every answer it serves, the empty one included. `meta.cache_miss` is `True` when a `Mode.CACHED` request of the call was not in the cache (see [No data is not an error](#no-data-is-not-an-error)).
 
 A failed call is billed too, so the exception carries the same metadata a result would:
 
@@ -507,6 +507,7 @@ One class per kind of failure, mapped from the HTTP status the API answered (SDK
 | 403 | `ForbiddenError`, with `authorized_ip` when the block is by IP | no |
 | 404 with an error message | `NotFoundError` | no |
 | 404 with `s: "no_data"` | none: the call returns an **empty result** (see below) | |
+| 204, when a `Mode.CACHED` request is not in the cache | none: the call returns an **empty result** (see below) | |
 | 429 | `RateLimitError`, with `retry_after` in seconds when the API sent it | no |
 | 500 | `InternalError` | no |
 | 501 and above | `ServerError` | yes, exponential backoff |
@@ -532,6 +533,19 @@ When the API has no data for a valid question (candles over a weekend, news for 
 | `CSV` | a file with the header row only (the requested columns under `columns=`; an empty file under `add_headers=False`) |
 
 For the fan-out calls, a chunk (`stocks.candles`) or a symbol (`options.quotes`) with no data is simply absent from the merged result; the whole call is empty only when every part is. In CSV output the merged file keeps the header the API sent (the requested columns, the human-readable names) and every row of every part; a part whose body is not a CSV of that resource raises `ParseError`. On the other formats the parts are merged on the model's columns among those the API sent, in the order it sent them (the request order under `columns=`), and a part that lacks one of them, carries one that is not a list as long as its others, or whose body is not a JSON object of that resource, raises `ParseError` too: merged, it would put the next part's values on its rows. A value the model cannot read raises `ParseError` naming the part it came from.
+
+A `Mode.CACHED` request that the API cannot serve from its cache is answered with an empty `204`, at no credit cost, and gives the same empty result. The two mean different things: after a `204` the same request in `Mode.LIVE` may have data, after a `404` it does not. `marketdata.get_meta(result).cache_miss` is `True` when at least one request of the call got a `204`. With several symbols in `options.quotes`, it can be `True` on a result that has data: the symbols that are not in the cache are absent from it. An `INTERNAL` result that is `None` carries no metadata, so there a `204` and a `404` read the same; use another output format to tell them apart. On `JSON`, the `{"s": "no_data"}` of a `204` is written by the SDK, since the answer has no body. The API's [data mode page](https://www.marketdata.app/docs/api/universal-parameters/mode) says which endpoints have a cached mode.
+
+```python
+import marketdata
+from marketdata import MarketDataClient, Mode
+
+client = MarketDataClient()
+
+quotes = client.options.quotes("AAPL271217C00250000", mode=Mode.CACHED)
+if marketdata.get_meta(quotes).cache_miss:
+    quotes = client.options.quotes("AAPL271217C00250000", mode=Mode.LIVE)
+```
 
 The API renders the CSV empty answer as a `200` with a placeholder body instead of a `404` (MarketData-App/api#422); the SDK recognises it, so CSV output behaves as above.
 

@@ -10,6 +10,7 @@ import httpx
 import polars as pl
 import pytest
 
+import marketdata
 from marketdata.api_error import should_retry
 from marketdata.api_status import API_STATUS_DATA
 from marketdata.exceptions import (
@@ -24,7 +25,7 @@ from marketdata.exceptions import (
     RateLimitError,
     ServerError,
 )
-from marketdata.input_types.base import OutputFormat
+from marketdata.input_types.base import Mode, OutputFormat
 from marketdata.output_types.options_expirations import OptionsExpirations
 from marketdata.output_types.stocks_candles import StockCandle
 from src.tests.conftest import assert_failed_answer
@@ -1090,6 +1091,121 @@ def test_the_placeholder_body_is_an_empty_result_on_every_format(
         assert len(result) == 0
     else:
         assert result in ([], None)
+
+
+def _comparable(result):
+    """Turn a result into a value that ``==`` compares: a CSV path gives the
+    bytes of its file and a DataFrame its columns, dtypes and row count."""
+    if isinstance(result, str):
+        return pathlib.Path(result).read_bytes()
+    if hasattr(result, "columns"):
+        return _frame_shape(result), len(result)
+    return result
+
+
+@pytest.mark.parametrize(("call", "url_pattern", "fixture"), RESOURCES)
+@pytest.mark.parametrize("output_format", list(OutputFormat))
+def test_a_204_is_the_same_empty_result_as_a_404(
+    respx_mock, client, tmp_path, call, url_pattern, fixture, output_format
+):
+    """The empty 204 of a cache miss gives the result of a 404 ``no_data``."""
+    route = respx_mock.get(url__regex=url_pattern)
+    client.default_params.output_format = output_format
+    results = []
+
+    with patch("marketdata.output_handlers.DATAFRAME_HANDLERS_PRIORITY", ["pandas"]):
+        for answer in (httpx.Response(404, json=NO_DATA), httpx.Response(204)):
+            route.mock(return_value=answer)
+            if output_format == OutputFormat.CSV:
+                client.default_params.filename = tmp_path / f"{answer.status_code}.csv"
+            results.append(call(client))
+
+    missing, uncached = results
+    assert _comparable(uncached) == _comparable(missing)
+    if uncached is not None:
+        meta = marketdata.get_meta(uncached)
+        assert (meta.status_code, meta.cache_miss) == (204, True)
+        assert marketdata.get_meta(missing).cache_miss is False
+
+
+@pytest.mark.parametrize("output_format", list(OutputFormat))
+@pytest.mark.parametrize("miss_first", [False, True], ids=["hit-first", "miss-first"])
+def test_a_204_on_one_option_symbol_keeps_the_others(
+    load_json, respx_mock, client, tmp_path, output_format, miss_first
+):
+    """A cached symbol keeps its row when the cache has nothing for another."""
+    hit, miss = "AAPL271217C00255000", "AAPL271217P00255000"
+    csv_text = f"optionSymbol,bid\r\n{hit},65.1\r\n"
+    is_csv = output_format == OutputFormat.CSV
+    respx_mock.get(url__regex=rf".*/options/quotes/{hit}/.*").respond(
+        status_code=203,
+        **(
+            {"text": csv_text}
+            if is_csv
+            else {"json": load_json("options_quotes_response_200")}
+        ),
+    )
+    respx_mock.get(url__regex=rf".*/options/quotes/{miss}/.*").respond(status_code=204)
+
+    with patch("marketdata.output_handlers.DATAFRAME_HANDLERS_PRIORITY", ["pandas"]):
+        quotes = client.options.quotes(
+            [miss, hit] if miss_first else [hit, miss],
+            output_format=output_format,
+            mode=Mode.CACHED,
+            **({"filename": tmp_path / "quotes.csv"} if is_csv else {}),
+        )
+
+    if is_csv:
+        assert pathlib.Path(quotes).read_bytes() == csv_text.encode()
+    elif output_format == OutputFormat.DATAFRAME:
+        assert list(quotes.index) == [hit]
+    elif output_format == OutputFormat.JSON:
+        assert quotes["optionSymbol"] == [hit]
+    else:
+        assert quotes.optionSymbol == [hit]
+    meta = marketdata.get_meta(quotes)
+    assert (meta.status_code, meta.responses, meta.cache_miss) == (203, 2, True)
+
+
+@pytest.mark.parametrize("output_format", list(OutputFormat))
+@pytest.mark.parametrize(
+    ("empty", "cache_miss"),
+    [
+        ({"status_code": 204}, True),
+        ({"status_code": 404, "json": NO_DATA}, False),
+    ],
+    ids=["204", "404"],
+)
+def test_a_candle_chunk_without_data_says_whether_the_cache_missed_it(
+    load_json, respx_mock, client, tmp_path, output_format, empty, cache_miss
+):
+    """The other chunk is kept, and ``cache_miss`` tells a 204 from a 404."""
+    is_csv = output_format == OutputFormat.CSV
+    body = load_json("stocks_candles_response_200")
+    csv_text = "t,c\r\n1672756200,125.07\r\n"
+    data = {"text": csv_text} if is_csv else {"json": body}
+    respx_mock.get(CANDLES_URL).mock(
+        side_effect=[httpx.Response(**empty), httpx.Response(200, **data)]
+    )
+
+    with patch("marketdata.output_handlers.DATAFRAME_HANDLERS_PRIORITY", ["pandas"]):
+        candles = client.stocks.candles(
+            "AAPL",
+            resolution="H",
+            from_date="2023-01-01",
+            to_date="2024-06-01",
+            output_format=output_format,
+            **({"filename": tmp_path / "candles.csv"} if is_csv else {}),
+        )
+
+    if is_csv:
+        assert pathlib.Path(candles).read_bytes() == csv_text.encode()
+    else:
+        rows = candles["t"] if output_format == OutputFormat.JSON else candles
+        assert len(rows) == len(body["t"])
+    meta = marketdata.get_meta(candles)
+    assert (meta.status_code, meta.responses) == (200, 2)
+    assert meta.cache_miss is cache_miss
 
 
 @pytest.mark.parametrize(

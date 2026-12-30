@@ -205,7 +205,7 @@ def no_data_result(
     response: Response | None = None,
     omit_fields: Collection[str] = (),
 ):
-    """Build the empty result of a 404 ``no_data`` answer in the output format.
+    """Build the empty result of an answer with no data in the output format.
 
     Args:
         user_universal_params: The call's parameters: the output format, the
@@ -213,7 +213,7 @@ def no_data_result(
         output_model: The model of the resource.
         as_records: Whether the INTERNAL result is a list of models.
         index_columns: The columns a DataFrame is indexed by, when present.
-        response: The answer, whose body the JSON result echoes.
+        response: The answer, whose body the JSON result echoes when it has one.
         omit_fields: Fields of the model the answer would not carry, because
             the API sends them only on request and the call did not ask.
 
